@@ -1369,23 +1369,19 @@
           font-weight: 700;
         }
 
-        /* 固定两行高度，切换总额/估值配仓时底部不跟着抖 */
         .banner {
-          font-size: 0.8rem;
+          font-size: 0.72rem;
           white-space: pre-line;
-          line-height: 1.35;
-          height: calc(1em * 1.35 * 2 + 10px + 2px);
-          padding: 5px 10px;
+          line-height: 1.4;
+          height: auto;
+          min-height: 0;
+          padding: 6px 8px;
           box-sizing: border-box;
-          display: -webkit-box;
-          -webkit-box-orient: vertical;
-          -webkit-line-clamp: 2;
-          line-clamp: 2;
-          overflow: hidden;
-          text-overflow: ellipsis;
+          display: block;
+          overflow: visible;
+          text-overflow: unset;
           word-break: break-word;
           text-align: center;
-          -webkit-box-pack: center;
         }
 
         .mobile-hint {
@@ -1395,14 +1391,37 @@
         table {
           font-size: 0.7rem;
         }
+        thead th,
+        tbody td {
+          padding: 6px 3px;
+        }
         .val-text {
-          font-size: 0.56rem;
+          font-size: 0.62rem;
+          padding: 4px 3px;
+        }
+        .val-line {
+          white-space: normal;
+          overflow: visible;
+          text-overflow: unset;
+          line-height: 1.3;
         }
         .val-detail {
-          font-size: 0.52rem;
+          font-size: 0.56rem;
+          line-height: 1.3;
+          overflow-wrap: break-word;
+          word-break: keep-all;
+        }
+        .prem {
+          font-size: 0.64rem;
+          white-space: nowrap;
+        }
+        td.col-adv .tag {
+          font-size: 0.62rem;
+          padding: 2px 4px;
+          white-space: nowrap;
         }
         thead th {
-          font-size: 0.68rem;
+          font-size: 0.66rem;
         }
         thead th.col-tail {
           padding: 5px 3px;
@@ -1436,8 +1455,10 @@
         }
         .cell-stack.col-cm .money,
         .cell-stack.col-tgt .money,
+        td.col-pct .money,
         .cell-stack.col-pct .money {
-          font-size: 0.74rem;
+          font-size: 0.7rem;
+          white-space: nowrap;
         }
         /* 成本市值 / 待补 / 延后第二行：只改 .sub，子元素 inherit */
         .cell-stack.col-cm .sub,
@@ -1570,7 +1591,7 @@
   <body>
     <div class="app">
       <div class="topbar">
-        <h1 style="font-size:1rem;font-weight:700;margin:0">购买建议</h1>
+        <h1 style="font-size:1rem;font-weight:700;margin:0">magic</h1>
         <div class="topbar-meta">
           <div class="quote-status">
             <span class="live-dot" id="liveDot"></span>
@@ -1672,11 +1693,11 @@
     <script>
       /* ── 表格列宽配置：改 minWidth 数字即可（单位 px）── */
       const TABLE_COLS = {
-        name: { label: "名称", minWidth: { desktop: 88, mobile: 56 } },
-        quote: { label: "溢价", minWidth: { desktop: 78, mobile: 54 } },
-        val: { label: "估值指标", minWidth: { desktop: 260, mobile: 128 } },
+        name: { label: "名称", minWidth: { desktop: 88, mobile: 54 } },
+        quote: { label: "溢价", minWidth: { desktop: 78, mobile: 60 } },
+        val: { label: "估值指标", minWidth: { desktop: 260, mobile: 140 } },
         pct: { label: "分位", minWidth: { desktop: 72, mobile: 50 } },
-        adv: { label: "购买建议", minWidth: { desktop: 108, mobile: 72 } },
+        adv: { label: "购买建议", minWidth: { desktop: 108, mobile: 66 } },
       };
 
       const TABLE_COL_KEYS = Object.keys(TABLE_COLS);
@@ -1689,8 +1710,22 @@
         return out;
       }
 
-      function buildTableColCss(widths) {
+      function buildTableColCss(widths, mode) {
         const sum = TABLE_COL_KEYS.reduce((s, k) => s + widths[k], 0);
+        if (mode === "mobile") {
+          const lines = ["table { min-width: 0; width: 100%; }"];
+          for (const key of TABLE_COL_KEYS) {
+            const pct = ((widths[key] / sum) * 100).toFixed(2);
+            lines.push(
+              `table col.col-${key}{min-width:0;width:${pct}%}`,
+              `thead th.col-${key},tbody td.col-${key}{min-width:0;width:${pct}%}`,
+            );
+            if (key === "val") {
+              lines.push("td.val-text{min-width:0;max-width:none}");
+            }
+          }
+          return lines.join("\n");
+        }
         const lines = [`table { min-width: ${sum}px; }`];
         for (const key of TABLE_COL_KEYS) {
           const px = widths[key];
@@ -1714,8 +1749,8 @@
         const el = document.getElementById("tableColStyle");
         if (!el) return;
         el.textContent =
-          buildTableColCss(getTableColWidths("desktop")) +
-          `\n@media (max-width:768px){\n${buildTableColCss(getTableColWidths("mobile"))}\n}`;
+          buildTableColCss(getTableColWidths("desktop"), "desktop") +
+          `\n@media (max-width:768px){\n${buildTableColCss(getTableColWidths("mobile"), "mobile")}\n}`;
       }
 
       const PORTFOLIO = [
@@ -2440,10 +2475,13 @@
       }
 
       async function fetchPublishedEtfHistory(code) {
-        const urls = [
-          `./data/etf_${code}_history.json`,
-          `data/etf_${code}_history.json`,
-        ];
+        /* file:// 下 fetch 本地 json 会被浏览器 CORS 拦截；改走本机代理 */
+        const urls = IS_FILE_PROTOCOL
+          ? [`http://127.0.0.1:8787/etf_history?code=${encodeURIComponent(code)}`]
+          : [
+              `./data/etf_${code}_history.json`,
+              `data/etf_${code}_history.json`,
+            ];
         // 仅当手动配置了可访问的代理域名时，才尝试云端历史
         try {
           const custom = localStorage.getItem("magic_val_proxy")?.trim();
@@ -3249,14 +3287,16 @@
       }
 
       async function fetchUsdcny() {
-        const sources = shouldSkipEastmoneyFetch()
-          ? [fetchUsdcnyFromCdn, fetchUsdcnyFromErApi, fetchUsdcnyFromSina]
-          : [
-              fetchUsdcnyFromEM,
-              fetchUsdcnyFromCdn,
-              fetchUsdcnyFromSina,
-              fetchUsdcnyFromErApi,
-            ];
+        const sources = IS_FILE_PROTOCOL
+          ? [fetchUsdcnyFromSina]
+          : shouldSkipEastmoneyFetch()
+            ? [fetchUsdcnyFromCdn, fetchUsdcnyFromErApi, fetchUsdcnyFromSina]
+            : [
+                fetchUsdcnyFromEM,
+                fetchUsdcnyFromCdn,
+                fetchUsdcnyFromSina,
+                fetchUsdcnyFromErApi,
+              ];
         for (const fn of sources) {
           const rate = await fn();
           if (rate != null) return rate;
@@ -3961,7 +4001,8 @@
         const rules = overlayRulesSuffix();
         /* 手机端两行：覆盖规则在上、日期宏观在下；桌面一行 */
         if (isMobileView()) {
-          return meta || rules ? `${rules}\n${meta}` : "—";
+          const mobileMeta = `${dateStr}${macroStr}${usBondStr}`;
+          return mobileMeta || rules ? `${rules}\n${mobileMeta}` : "—";
         }
         return `${meta}\u200B\u00A0\u00A0\u00A0${rules}` || "—";
       }
