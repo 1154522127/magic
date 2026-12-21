@@ -34,9 +34,10 @@ const ALLOWED_PROXY_HOSTS = new Set([
   "push2his.eastmoney.com",
   "fundf10.eastmoney.com",
   "fundmobapi.eastmoney.com",
+  "qt.gtimg.cn",
 ]);
 
-const MIN_HISTORY_DAYS = 60;
+const MIN_HISTORY_DAYS = 250;
 const MAX_HISTORY_DAYS = 30 * 252;
 const DEFAULT_CODE = "515450";
 /** 季报通常只披前十；年报/半年报才有全量。 */
@@ -249,40 +250,104 @@ async function resolveHoldings(code) {
   return { holdings: rows, holdings_asof: best.date || null };
 }
 
-async function quoteFundamentals(codes) {
+function tencentSymbol(code) {
+  return (String(code).startsWith("6") ? "sh" : "sz") + code;
+}
+
+function parsePositive(raw) {
+  const val = Number(raw);
+  return Number.isFinite(val) && val > 0 ? val : null;
+}
+
+async function quoteFundamentalsEastmoney(codes) {
   if (!codes.length) return {};
   const out = {};
-  const chunkSize = 80;
+  const chunkSize = 20;
+  let lastErr;
   for (let i = 0; i < codes.length; i += chunkSize) {
     const chunk = codes.slice(i, i + chunkSize);
     const ids = chunk.map(stockSecid).join(",");
     const fields = "f12,f14,f9,f23,f133";
-    let lastErr;
     let got = null;
     for (const host of ["push2delay.eastmoney.com", "push2.eastmoney.com"]) {
       const url = `https://${host}/api/qt/ulist.np/get?fltt=2&secids=${ids}&fields=${fields}`;
-      try {
-        const data = await httpJson(url, { Referer: "https://quote.eastmoney.com/" });
-        const rows = data?.data?.diff || [];
-        got = {};
-        for (const row of rows) {
-          const code = String(row.f12 || "");
-          if (!code) continue;
-          const item = {};
-          if (typeof row.f9 === "number" && row.f9 > 0) item.pe = row.f9;
-          if (typeof row.f23 === "number" && row.f23 > 0) item.pb = row.f23;
-          if (typeof row.f133 === "number" && row.f133 > 0) item.yield_pct = row.f133;
-          if (Object.keys(item).length) got[code] = item;
+      for (let attempt = 0; attempt < 2; attempt++) {
+        try {
+          const data = await httpJson(url, { Referer: "https://quote.eastmoney.com/" });
+          const rows = data?.data?.diff || [];
+          got = {};
+          for (const row of rows) {
+            const code = String(row.f12 || "");
+            if (!code) continue;
+            const item = {};
+            if (typeof row.f9 === "number" && row.f9 > 0) item.pe = row.f9;
+            if (typeof row.f23 === "number" && row.f23 > 0) item.pb = row.f23;
+            if (typeof row.f133 === "number" && row.f133 > 0) item.yield_pct = row.f133;
+            if (Object.keys(item).length) got[code] = item;
+          }
+          break;
+        } catch (e) {
+          lastErr = e;
         }
-        break;
-      } catch (e) {
-        lastErr = e;
       }
+      if (got && Object.keys(got).length) break;
     }
-    if (!got) throw new Error(`quote failed: ${lastErr}`);
+    if (!got || !Object.keys(got).length) throw new Error(`quote failed: ${lastErr}`);
     Object.assign(out, got);
   }
   return out;
+}
+
+async function quoteFundamentalsTencent(codes) {
+  if (!codes.length) return {};
+  const out = {};
+  const chunkSize = 40;
+  let lastErr;
+  for (let i = 0; i < codes.length; i += chunkSize) {
+    const chunk = codes.slice(i, i + chunkSize);
+    const url = `https://qt.gtimg.cn/q=${chunk.map(tencentSymbol).join(",")}`;
+    try {
+      const res = await httpGet(url, { Referer: "https://finance.qq.com/" });
+      const buf = await res.arrayBuffer();
+      let text;
+      try {
+        text = new TextDecoder("gbk").decode(buf);
+      } catch {
+        text = new TextDecoder("utf-8").decode(buf);
+      }
+      for (const line of text.split(";")) {
+        if (!line.includes("~")) continue;
+        const parts = line.split("~");
+        if (parts.length < 65) continue;
+        const code = String(parts[2] || "").trim();
+        if (!code) continue;
+        const item = {};
+        const pe = parsePositive(parts[39]);
+        const pb = parsePositive(parts[46]);
+        const yld = parsePositive(parts[64]);
+        if (pe != null) item.pe = pe;
+        if (pb != null) item.pb = pb;
+        if (yld != null) item.yield_pct = yld;
+        if (Object.keys(item).length) out[code] = item;
+      }
+    } catch (e) {
+      lastErr = e;
+    }
+  }
+  if (!Object.keys(out).length) throw new Error(`tencent quote failed: ${lastErr}`);
+  return out;
+}
+
+async function quoteFundamentals(codes, allowTencent = true) {
+  try {
+    const got = await quoteFundamentalsEastmoney(codes);
+    if (got && Object.keys(got).length) return { quotes: got, source: "eastmoney" };
+  } catch (e) {
+    if (!allowTencent) throw e;
+  }
+  if (!allowTencent) throw new Error("eastmoney quotes unavailable");
+  const got = await quoteFundamentalsTencent(codes);
+  return { quotes: got, source: "tencent" };
 }
 
 function weightedArithmetic(pairs) {
@@ -416,7 +481,15 @@ function shouldCollectOnTradingDayStatus(status, err) {
 async function computeEtfFundamentals(env, code, persist) {
   const { holdings, holdings_asof } = await resolveHoldings(code);
   if (!holdings.length) throw new Error("no holdings");
-  const quotes = await quoteFundamentals(holdings.map((h) => h.code));
+  const quoted = await quoteFundamentals(
+    holdings.map((h) => h.code),
+    !persist,
+  );
+  if (persist && quoted.source !== "eastmoney") {
+    throw new Error("eastmoney quotes unavailable");
+  }
+  const quotes = quoted.quotes;
+  const quoteSource = quoted.source;
 
   const pePairs = [];
   const pbPairs = [];
@@ -491,7 +564,7 @@ async function computeEtfFundamentals(env, code, persist) {
     history_n: nHist,
     history_min: MIN_HISTORY_DAYS,
     percentile_ready: nHist >= MIN_HISTORY_DAYS,
-    source: "eastmoney-full-holdings+self-history",
+    source: `${quoteSource}-full-holdings+self-history`,
     note: "持仓加权近似（最近全量定期报告权重×当日行情），非标普官方指数点；分位样本不足时勿单独使用",
     holdings: used.slice(0, 20),
   };

@@ -418,9 +418,12 @@
         font-weight: 600;
       }
       .adv-sub {
-        font-size: 0.58rem;
+        font-size: 0.68rem;
         color: var(--muted);
-        white-space: nowrap;
+        white-space: normal;
+        text-align: center;
+        max-width: 100%;
+        line-height: 1.35;
       }
       .lot-foot-amt.defer {
         color: var(--muted);
@@ -1567,91 +1570,20 @@
   <body>
     <div class="app">
       <div class="topbar">
-        <div class="amount-wrap">
-          <div class="amount-stepper">
-            <div class="amount-stepper-main">
-              <button
-                type="button"
-                class="amount-step"
-                id="amountMinus"
-                aria-label="减少1000"
-              >
-                −
-              </button>
-              <div class="amount-field">
-                <span class="amount-prefix">¥</span>
-                <input
-                  type="text"
-                  id="totalAmount"
-                  inputmode="numeric"
-                  value=""
-                  autocomplete="off"
-                />
-                <span class="amount-suffix">元</span>
-              </div>
-              <button
-                type="button"
-                class="amount-step"
-                id="amountPlus"
-                aria-label="增加1000"
-              >
-                +
-              </button>
-            </div>
+        <h1 style="font-size:1rem;font-weight:700;margin:0">购买建议</h1>
+        <div class="topbar-meta">
+          <div class="quote-status">
+            <span class="live-dot" id="liveDot"></span>
+            <span id="quoteStatus">获取中…</span>
           </div>
-          <div class="amount-live" id="amountLive">
-            12.00 万 · ¥120,000 · 6位数
-          </div>
-        </div>
-        <div class="topbar-controls">
-          <div
-            class="mode-toggle"
-            id="modeToggle"
-            role="group"
-            aria-label="买入模式"
+          <button
+            type="button"
+            class="btn-refresh"
+            id="refreshBtn"
+            onclick="refreshAll(true)"
           >
-            <button type="button" class="mode-btn active" data-mode="build">
-              估值配仓
-            </button>
-            <button type="button" class="mode-btn" data-mode="dca">
-              总额配仓
-            </button>
-          </div>
-          <div
-            class="aggro-wrap"
-            id="aggroWrap"
-            title="40 基准 · 50–60 偏多买 · 不影响溢价停买；仅影响估值配仓买多少，QDII溢价>5%仍一律暂停"
-          >
-            <div class="aggro-control" id="aggroControl">
-              <label for="aggroScore">激进</label>
-              <input
-                type="range"
-                id="aggroScore"
-                min="1"
-                max="100"
-                value="40"
-                aria-label="激进分数"
-              />
-              <span class="aggro-val" id="aggroScoreVal">40</span>
-            </div>
-            <div class="aggro-hint">
-              40 基准 · 50–60 偏多买 · 不影响溢价停买
-            </div>
-          </div>
-          <div class="topbar-meta">
-            <div class="quote-status">
-              <span class="live-dot" id="liveDot"></span>
-              <span id="quoteStatus">获取中…</span>
-            </div>
-            <button
-              type="button"
-              class="btn-refresh"
-              id="refreshBtn"
-              onclick="refreshAll(true)"
-            >
-              刷新
-            </button>
-          </div>
+            刷新
+          </button>
         </div>
       </div>
 
@@ -1662,40 +1594,16 @@
               <col class="col-name" />
               <col class="col-quote" />
               <col class="col-val" />
-              <col class="col-pnl" />
-              <col class="col-adv" />
-              <col class="col-hold" />
-              <col class="col-cost" />
-              <col class="col-price" />
-              <col class="col-cm" />
-              <col class="col-tgt" />
               <col class="col-pct" />
+              <col class="col-adv" />
             </colgroup>
             <thead>
               <tr>
                 <th class="col-name">名称</th>
-                <th class="col-quote">
-                  <span class="hd-full">溢价/涨跌</span
-                  ><span class="hd-short">溢价/涨跌</span>
-                </th>
+                <th class="col-quote">溢价</th>
                 <th class="col-val">估值指标</th>
-                <th class="col-pnl">盈亏</th>
-                <th class="col-adv">操作建议</th>
-                <th class="col-tail col-hold">持仓</th>
-                <th class="col-tail col-cost">成本</th>
-                <th class="col-tail col-price">现价</th>
-                <th class="col-tail col-cm">
-                  <span class="hd-full">成本/市值</span
-                  ><span class="hd-short">成本/市值</span>
-                </th>
-                <th class="col-tail col-tgt">
-                  <span class="hd-full">目标/待补</span
-                  ><span class="hd-short">目标/待补</span>
-                </th>
-                <th class="col-tail col-pct">
-                  <span class="hd-full">占比/比例</span
-                  ><span class="hd-short">占比/比例</span>
-                </th>
+                <th class="col-pct">分位</th>
+                <th class="col-adv">购买建议</th>
               </tr>
             </thead>
             <tbody id="mainBody"></tbody>
@@ -1712,8 +1620,6 @@
               <span class="tag tag-s3">可以买入</span>
               <span class="tag tag-s2">谨慎买入</span>
               <span class="tag tag-s1">暂停买入</span>
-              <span class="tag tag-trim">建议减仓</span>
-              <span class="tag tag-over">超配观望</span>
             </div>
           </div>
           <div class="legend-bands" id="bandLegend">
@@ -1755,41 +1661,9 @@
 
       <div class="bottom-area">
         <div class="banner info" id="valBanner">
-          估值加载中…（成长科技·启发预期·股息市净·股债比价+CN10Y）
+          估值加载中…（估值分位 · 场内溢价 · 股息与国债利差）
         </div>
         <div class="banner warn" id="banner">等待数据…</div>
-        <div class="summary-wrap">
-          <div class="summary-bar">
-            <div class="stat">
-              <div class="lbl">投入总额</div>
-              <div class="val" id="sTotal">—</div>
-            </div>
-            <div class="stat">
-              <div class="lbl">剩余额度</div>
-              <div class="val" id="sLeft">—</div>
-            </div>
-            <div class="stat">
-              <div class="lbl">浮动盈亏</div>
-              <div class="val" id="sPnl">—</div>
-            </div>
-            <div class="stat">
-              <div class="lbl">今日盈亏</div>
-              <div class="val" id="sDayPnl">—</div>
-            </div>
-          </div>
-        </div>
-        <div class="lot-wrap" id="oneLotWrap">
-          <div class="lot-title">一手市值</div>
-          <div class="summary-bar lot-bar" id="sOneLotBar">—</div>
-        </div>
-        <div class="lot-wrap" id="oneLotCostWrap">
-          <div class="lot-title">仓位成本</div>
-          <div class="summary-bar lot-bar" id="sOneLotCostBar">—</div>
-          <div class="lot-foot" id="sPosCostFoot" hidden>
-            <span class="lot-foot-lbl">合计</span>
-            <span class="lot-foot-amt" id="sPosCostFootAmt">—</span>
-          </div>
-        </div>
       </div>
     </div>
 
@@ -1798,17 +1672,11 @@
     <script>
       /* ── 表格列宽配置：改 minWidth 数字即可（单位 px）── */
       const TABLE_COLS = {
-        name: { label: "名称", minWidth: { desktop: 58, mobile: 58 } },
-        quote: { label: "溢价/涨跌", minWidth: { desktop: 68, mobile: 58 } },
-        val: { label: "估值指标", minWidth: { desktop: 148, mobile: 148 } },
-        pnl: { label: "盈亏", minWidth: { desktop: 88, mobile: 88 } },
-        adv: { label: "操作建议", minWidth: { desktop: 78, mobile: 68 } },
-        hold: { label: "持仓", minWidth: { desktop: 68, mobile: 78 } },
-        cost: { label: "成本", minWidth: { desktop: 68, mobile: 78 } },
-        price: { label: "现价", minWidth: { desktop: 58, mobile: 58 } },
-        cm: { label: "成本/市值", minWidth: { desktop: 88, mobile: 68 } },
-        tgt: { label: "目标/待补", minWidth: { desktop: 128, mobile: 78 } },
-        pct: { label: "占比/比例", minWidth: { desktop: 128, mobile: 78 } },
+        name: { label: "名称", minWidth: { desktop: 88, mobile: 56 } },
+        quote: { label: "溢价", minWidth: { desktop: 78, mobile: 54 } },
+        val: { label: "估值指标", minWidth: { desktop: 260, mobile: 128 } },
+        pct: { label: "分位", minWidth: { desktop: 72, mobile: 50 } },
+        adv: { label: "购买建议", minWidth: { desktop: 108, mobile: 72 } },
       };
 
       const TABLE_COL_KEYS = Object.keys(TABLE_COLS);
@@ -1869,7 +1737,7 @@
         },
         {
           /* 515450 跟踪标普大盘红利低波50。
-           * 股息/PE/PB：最近全量定期报告持仓加权自建；分位样本≥60日后启用自建，否则暂用 CSIH30269 代理。 */
+           * 股息/PE/PB：最近全量定期报告持仓加权自建；分位样本满约1年交易日（250）后启用自建，否则暂用 CSIH30269 代理。 */
           code: "515450",
           name: "红利低波",
           ratio: 0.4,
@@ -1900,6 +1768,9 @@
       let fetching = false;
       let valMap = {};
       let valDate = "";
+      let valDateLabel = "";
+      let valDateUs = "";
+      let valDateCn = "";
       let valSource = "";
       let premiumMap = {};
       let chgMap = {};
@@ -2089,16 +1960,16 @@
       }
 
       function updateAmountLive() {
-        const hint = fmtAmountHint(
-          parseAmount(document.getElementById("totalAmount").value),
-        );
         const el = document.getElementById("amountLive");
+        if (!el) return;
+        const hint = fmtAmountHint(getTotalAmount());
         el.textContent = hint.text;
         el.classList.toggle("empty", hint.empty);
       }
 
       function getTotalAmount() {
-        return parseAmount(document.getElementById("totalAmount").value);
+        const el = document.getElementById("totalAmount");
+        return el ? parseAmount(el.value) : 0;
       }
 
       const AMOUNT_STEP = 1000;
@@ -2154,60 +2025,30 @@
         const isQdii = code === "513100" || code === "513500";
         const pct = calcPremium(price, iopv);
         if (pct != null) premiumMap[code] = { pct, isQdii, iopv };
-        const p = premiumLevel(pct, isQdii);
+        else delete premiumMap[code];
         const el = document.getElementById("prem-" + code);
+        if (!el) return;
+        const p = premiumLevel(pct, isQdii);
         el.className = "prem " + p.cls;
         el.textContent = p.text;
         el.title =
           pct != null
-            ? `参考净值(IOPV) ${iopv.toFixed(4)} · 溢价=${p.text}${isQdii && pct > 3 ? " · QDII溢价偏高" : ""}`
+            ? `参考净值(IOPV) ${iopv.toFixed(4)} · 溢价=${p.text}${isQdii && pct > VAL.qdiiPremStop ? " · QDII溢价过高" : isQdii && pct > VAL.qdiiPremWarn ? " · QDII溢价偏高" : ""}`
             : "暂无IOPV数据";
       }
 
       function initTable() {
-        const saved = loadHoldings();
         document.getElementById("mainBody").innerHTML = PORTFOLIO.map((p) => {
-          const h = saved[p.code] || {};
           return `
         <tr data-code="${p.code}">
           <td class="left col-name"><div class="name">${p.name}</div></td>
-          <td class="cell-stack quote-cell col-quote">
-            <span class="prem na" id="prem-${p.code}">—</span>
-            <span class="chg flat" id="chg-${p.code}">—</span>
-          </td>
+          <td class="col-quote"><span class="prem na" id="prem-${p.code}">—</span></td>
           <td class="val-text col-val" id="val-${p.code}">—</td>
-          <td class="col-pnl" id="pnl-${p.code}">—</td>
+          <td class="col-pct" id="pct-${p.code}">—</td>
           <td class="col-adv" id="adv-${p.code}">—</td>
-          <td class="col-tail col-hold"><input type="text" inputmode="numeric" class="pos-input" id="hold-${p.code}" value="${h.shares || ""}" placeholder="0" autocomplete="off" /></td>
-          <td class="col-tail col-cost"><input type="text" inputmode="decimal" class="pos-input cost" id="cost-${p.code}" value="${fmtPrice3(h.cost)}" placeholder="—" autocomplete="off" /></td>
-          <td class="col-tail col-price price-col"><span class="price-val" id="price-${p.code}">—</span></td>
-          <td class="cell-stack col-tail col-cm" id="costmkt-${p.code}">—</td>
-          <td class="cell-stack col-tail col-tgt" id="tgtneed-${p.code}">—</td>
-          <td class="cell-stack col-tail col-pct" id="pct-${p.code}">—</td>
         </tr>
       `;
         }).join("");
-
-        PORTFOLIO.forEach((p) => {
-          const holdEl = document.getElementById("hold-" + p.code);
-          const costEl = document.getElementById("cost-" + p.code);
-          holdEl.addEventListener("input", () => {
-            holdEl.value = holdEl.value.replace(/[^\d]/g, "");
-            saveHoldings();
-            calculate();
-          });
-          costEl.addEventListener("input", () => {
-            costEl.value = costEl.value.replace(/[^\d.]/g, "");
-            saveHoldings();
-            calculate();
-          });
-          costEl.addEventListener("blur", () => {
-            const v = parseFloat(costEl.value);
-            costEl.value = v > 0 ? fmtPrice3(v) : "";
-            saveHoldings();
-            calculate();
-          });
-        });
       }
 
       function loadHoldings() {
@@ -2225,15 +2066,16 @@
       }
 
       function loadAmount() {
+        const input = document.getElementById("totalAmount");
+        if (!input) return;
         try {
           const v = localStorage.getItem(AMOUNT_KEY);
           if (!v) return;
           const n = parseFloat(v);
           if (n > 0) {
-            document.getElementById("totalAmount").value = n.toLocaleString(
-              "zh-CN",
-              { maximumFractionDigits: 0 },
-            );
+            input.value = n.toLocaleString("zh-CN", {
+              maximumFractionDigits: 0,
+            });
           }
         } catch {
           /* ignore */
@@ -2267,20 +2109,21 @@
       }
 
       function getHoldShares(code) {
-        return parseInt(document.getElementById("hold-" + code).value, 10) || 0;
+        const el = document.getElementById("hold-" + code);
+        return el ? parseInt(el.value, 10) || 0 : 0;
       }
 
       function getCostPrice(code) {
-        const v = parseFloat(document.getElementById("cost-" + code).value);
+        const el = document.getElementById("cost-" + code);
+        const v = el ? parseFloat(el.value) : 0;
         return v > 0 ? v : 0;
       }
 
       function getPrice(code) {
         const fromMap = Number(priceMap[code]);
         if (fromMap > 0) return fromMap;
-        const v = parseFloat(
-          document.getElementById("price-" + code).textContent,
-        );
+        const el = document.getElementById("price-" + code);
+        const v = el ? parseFloat(el.textContent) : 0;
         return v > 0 ? v : 0;
       }
 
@@ -2303,6 +2146,7 @@
       function setBanner(type, text) {
         bannerKind = "custom";
         const el = document.getElementById("banner");
+        if (!el) return;
         el.className = "banner " + type;
         el.textContent = text;
         el.title = text;
@@ -2443,9 +2287,14 @@
           if (!r.ok) return null;
           const items = await r.json();
           if (!Array.isArray(items) || !items.length) return null;
+          const map = Object.fromEntries(items.map((i) => [i.index_code, i]));
+          const dates = portfolioValuationDates(map);
           return {
-            map: Object.fromEntries(items.map((i) => [i.index_code, i])),
-            date,
+            map,
+            date: dates.date || date,
+            dateLabel: dates.label || date,
+            dateUs: dates.usDate || "",
+            dateCn: dates.cnDate || "",
           };
         } catch {
           return null;
@@ -2474,7 +2323,7 @@
           try {
             const base = proxy.replace(/\/?valuation\/?$/, "").replace(/\/$/, "");
             const url = `${base}/valuation`;
-            const ms = isLocalProxy(proxy) ? 2000 : 8000;
+            const ms = isLocalProxy(proxy) ? 8000 : 8000;
             const r = await fetchWithTimeout(url, ms);
             if (r.ok) {
               if (isLocalProxy(proxy)) markLocalProxyUp();
@@ -2514,6 +2363,8 @@
       const ETF_YIELD_CACHE_MS = 60 * 60 * 1000;
       const ETF_HISTORY_KEY = "magic_etf_fund_history";
       const ETF_HISTORY_MIN = 60;
+      /* 自建分位至少覆盖约 1 年交易日，避免 60–100 天短窗口把当前值打成极端分位 */
+      const ETF_SELF_PCT_MIN = 250;
       const ETF_HISTORY_MAX = 30 * 252; // 约 30 年交易日，全量约 1–2MB
 
       function stockSecid(code) {
@@ -2559,6 +2410,19 @@
           all[code] = hist;
           localStorage.setItem(ETF_HISTORY_KEY, JSON.stringify(all));
         } catch (_) {}
+      }
+
+      function isFullHoldingsPoint(p) {
+        if (!p) return false;
+        const n = Number(p.n) || 0;
+        const cov = p.coverage_pct;
+        if (n > 0 && n < 40) return false;
+        if (cov != null && Number(cov) > 0 && Number(cov) < 90) return false;
+        return true;
+      }
+
+      function fullHoldingsPoints(points) {
+        return (points || []).filter(isFullHoldingsPoint);
       }
 
       /** 合并本地与 Git 发布的历史（按 date 去重，保留较新字段） */
@@ -2662,38 +2526,83 @@
           .filter((s) => /^\d{6}$/.test(s.code) && s.weight > 0);
       }
 
+      function tencentStockSymbol(code) {
+        return (String(code).startsWith("6") ? "sh" : "sz") + code;
+      }
+
+      function parseTencentFundamentals(code) {
+        const raw =
+          window["v_" + tencentStockSymbol(code)] ||
+          window["v_sh" + code] ||
+          window["v_sz" + code];
+        if (!raw) return null;
+        const parts = String(raw).split("~");
+        const item = {};
+        const pe = Number(parts[39]);
+        const pb = Number(parts[46]);
+        const y = Number(parts[64]);
+        if (pe > 0) item.pe = pe;
+        if (pb > 0) item.pb = pb;
+        if (y > 0) item.yield_pct = y;
+        return item.pe || item.pb || item.yield_pct ? item : null;
+      }
+
+      async function fetchTencentStockFundamentals(codes) {
+        const out = {};
+        for (let i = 0; i < codes.length; i += 30) {
+          const chunk = codes.slice(i, i + 30);
+          const syms = chunk.map(tencentStockSymbol).join(",");
+          await loadQuoteScript(
+            `https://qt.gtimg.cn/q=${syms}&_=${Date.now()}`,
+          );
+          chunk.forEach((code) => {
+            const item = parseTencentFundamentals(code);
+            if (item) out[code] = item;
+          });
+        }
+        return out;
+      }
+
       async function fetchStockFundamentals(codes) {
         if (!codes.length) return {};
         const ids = codes.map(stockSecid).join(",");
         const fields = "f12,f14,f9,f23,f133";
         const hosts = ["push2delay.eastmoney.com", "push2.eastmoney.com"];
         let lastErr = null;
-        for (const host of hosts) {
-          try {
-            const r = await fetchWithTimeout(
-              `https://${host}/api/qt/ulist.np/get?fltt=2&secids=${ids}&fields=${fields}`,
-              8000,
-            );
-            if (!r.ok) throw new Error("HTTP " + r.status);
-            const j = await r.json();
-            const rows = j?.data?.diff || [];
-            const out = {};
-            rows.forEach((row) => {
-              const c = String(row.f12 || "");
-              if (!c) return;
-              const item = {};
-              const pe = Number(row.f9);
-              const pb = Number(row.f23);
-              const y = Number(row.f133);
-              if (pe > 0) item.pe = pe;
-              if (pb > 0) item.pb = pb;
-              if (y > 0) item.yield_pct = y;
-              if (item.pe || item.pb || item.yield_pct) out[c] = item;
-            });
-            return out;
-          } catch (e) {
-            lastErr = e;
+        if (!shouldSkipEastmoneyFetch()) {
+          for (const host of hosts) {
+            try {
+              const r = await fetchWithTimeout(
+                `https://${host}/api/qt/ulist.np/get?fltt=2&secids=${ids}&fields=${fields}`,
+                8000,
+              );
+              if (!r.ok) throw new Error("HTTP " + r.status);
+              const j = await r.json();
+              const rows = j?.data?.diff || [];
+              const out = {};
+              rows.forEach((row) => {
+                const c = String(row.f12 || "");
+                if (!c) return;
+                const item = {};
+                const pe = Number(row.f9);
+                const pb = Number(row.f23);
+                const y = Number(row.f133);
+                if (pe > 0) item.pe = pe;
+                if (pb > 0) item.pb = pb;
+                if (y > 0) item.yield_pct = y;
+                if (item.pe || item.pb || item.yield_pct) out[c] = item;
+              });
+              if (Object.keys(out).length) return out;
+            } catch (e) {
+              lastErr = e;
+            }
           }
+        }
+        try {
+          const tencent = await fetchTencentStockFundamentals(codes);
+          if (Object.keys(tencent).length) return tencent;
+        } catch (e) {
+          lastErr = e;
         }
         throw lastErr || new Error("fundamental quotes failed");
       }
@@ -2725,7 +2634,7 @@
         if (!proxy) return null;
         try {
           const base = proxy.replace(/\/?valuation\/?$/, "").replace(/\/$/, "");
-          const ms = isLocalProxy(proxy) ? 5000 : 12000;
+          const ms = isLocalProxy(proxy) ? 12000 : 12000;
           const r = await fetchWithTimeout(
             `${base}/etf_fundamentals?code=${encodeURIComponent(code)}`,
             ms,
@@ -2765,6 +2674,9 @@
         const coverage = yPairs.length
           ? yPairs.reduce((s, [w]) => s + w, 0)
           : pePairs.reduce((s, [w]) => s + w, 0);
+        /* 手机端通常只有前十大，不能和全量持仓历史混算分位 */
+        if (holdings.length < 40 || coverage < 90)
+          throw new Error("持仓覆盖不足，改用已发布全量历史");
         const now = new Date();
         const pad = (n) => String(n).padStart(2, "0");
         const today = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
@@ -2798,8 +2710,8 @@
           pe_percentile: peP,
           pb_percentile: pbP,
           history_n: nHist,
-          history_min: ETF_HISTORY_MIN,
-          percentile_ready: nHist >= ETF_HISTORY_MIN,
+          history_min: ETF_SELF_PCT_MIN,
+          percentile_ready: nHist >= ETF_SELF_PCT_MIN,
           source: "eastmoney-top10+published-history",
         };
       }
@@ -2810,7 +2722,7 @@
        */
       async function computeEtfFromPublishedHistory(code) {
         const hist = await seedLocalEtfHistoryFromPublished(code);
-        const points = hist?.points || [];
+        const points = fullHoldingsPoints(hist?.points || []);
         if (!points.length) return null;
         const last = points[points.length - 1];
         const peHist = points.map((p) => p.pe).filter((v) => v > 0);
@@ -2832,35 +2744,53 @@
           pe_percentile: pe > 0 ? percentileRank(peHist, pe) : null,
           pb_percentile: pb > 0 ? percentileRank(pbHist, pb) : null,
           history_n: nHist,
-          history_min: ETF_HISTORY_MIN,
-          percentile_ready: nHist >= ETF_HISTORY_MIN,
+          history_min: ETF_SELF_PCT_MIN,
+          percentile_ready: nHist >= ETF_SELF_PCT_MIN,
           source: "published-history",
         };
       }
 
+      function etfYieldCacheFresh(cached, publishedLastDate) {
+        if (!cached || !isFullHoldingsPoint(cached)) return false;
+        if (!(cached.yeild > 0 || cached.pe > 0)) return false;
+        if (!cached.date) return false;
+        if (publishedLastDate && String(cached.date) < String(publishedLastDate))
+          return false;
+        return true;
+      }
+
       async function computeEtfWeightedYield(code) {
+        const hist = await seedLocalEtfHistoryFromPublished(code);
+        const publishedLast = fullHoldingsPoints(hist?.points || []).slice(-1)[0]
+          ?.date;
         const cached = loadEtfYieldCache(code);
-        if (cached?.yeild > 0 || cached?.pe > 0) return cached;
+        if (etfYieldCacheFresh(cached, publishedLast)) return cached;
 
         const viaProxy = await fetchEtfFundamentalsViaProxy(code);
-        if (viaProxy && (viaProxy.yeild > 0 || viaProxy.pe > 0)) {
+        if (
+          viaProxy &&
+          (viaProxy.yeild > 0 || viaProxy.pe > 0) &&
+          isFullHoldingsPoint(viaProxy)
+        ) {
           saveEtfYieldCache(code, viaProxy);
           return viaProxy;
         }
 
         try {
           const data = await computeEtfFundamentalsClient(code);
-          saveEtfYieldCache(code, data);
-          return data;
+          if (isFullHoldingsPoint(data)) {
+            saveEtfYieldCache(code, data);
+            return data;
+          }
         } catch (e) {
           console.warn("持仓加权失败，回退已发布历史", code, e);
-          const published = await computeEtfFromPublishedHistory(code);
-          if (published) {
-            saveEtfYieldCache(code, published);
-            return published;
-          }
-          throw e;
         }
+        const published = await computeEtfFromPublishedHistory(code);
+        if (published) {
+          saveEtfYieldCache(code, published);
+          return published;
+        }
+        throw new Error("无可用全量持仓估值");
       }
 
       async function applyHoldingsYieldOverlays(map) {
@@ -2882,8 +2812,8 @@
                 yeild_n: y.n,
                 yeild_source: y.source,
                 history_n: y.history_n,
-                history_min: y.history_min ?? ETF_HISTORY_MIN,
-                percentile_ready: !!y.percentile_ready,
+                history_min: ETF_SELF_PCT_MIN,
+                percentile_ready: (y.history_n || 0) >= ETF_SELF_PCT_MIN,
               };
               if (y.yeild > 0) patched.yeild = y.yeild;
               if (y.pe > 0) patched.pe = y.pe;
@@ -2939,12 +2869,35 @@
         return new Date().toISOString().slice(0, 10);
       }
 
+      function portfolioValuationDates(map) {
+        const pick = (code) => {
+          const raw = map?.[code]?.date;
+          return raw ? normalizeValDate(raw) : "";
+        };
+        const us = ["NDX", "SP500"].map(pick).filter(Boolean).sort();
+        const cn = ["CSIH30269"].map(pick).filter(Boolean).sort();
+        const usDate = us[0] || "";
+        const cnDate = cn[0] || "";
+        const used = [...us, ...cn].filter(Boolean).sort();
+        const oldest = used[0] || "";
+        let label = oldest;
+        if (usDate && cnDate && usDate !== cnDate)
+          label = `美股${usDate} · A股${cnDate}`;
+        else if (usDate || cnDate) label = usDate || cnDate;
+        return { date: oldest, label, usDate, cnDate };
+      }
+
       function parseValJson(json) {
         const items = json?.data?.items || json?.data || json;
         if (!Array.isArray(items)) throw new Error("格式错误");
+        const map = Object.fromEntries(items.map((i) => [i.index_code, i]));
+        const dates = portfolioValuationDates(map);
         return {
-          map: Object.fromEntries(items.map((i) => [i.index_code, i])),
-          date: normalizeValDate(items[0]?.date),
+          map,
+          date: dates.date || normalizeValDate(items[0]?.date),
+          dateLabel: dates.label || normalizeValDate(items[0]?.date),
+          dateUs: dates.usDate || "",
+          dateCn: dates.cnDate || "",
         };
       }
 
@@ -3569,15 +3522,7 @@
         };
       }
 
-      function renderAdviceCell(sig, row) {
-        const trim = suggestTrimAction(row, sig);
-        if (trim) {
-          /* 超配观望只标状态，不展示超配金额 */
-          if (trim.action === "超配观望") {
-            return `<div class="adv-cell"><span class="tag ${trim.tagCls}">${trim.action}</span></div>`;
-          }
-          return `<div class="adv-cell"><span class="tag ${trim.tagCls}">${trim.action}</span><span class="adv-sub">${fmtDisplay(trim.amount)}</span></div>`;
-        }
+      function renderAdviceCell(sig) {
         return renderSignalTag(sig?.action || "—");
       }
 
@@ -3993,10 +3938,15 @@
             : valSource === "mirror"
               ? "·镜像"
               : "";
-        const ageDays = valDataAgeDays(valDate);
-        const staleStr =
-          ageDays != null && ageDays > 2 ? ` · 滞后${ageDays}天` : "";
-        const dateStr = valDate ? `${valDate}${sourceStr}${staleStr}` : "";
+        const usAge = valDataAgeDays(valDateUs || valDate);
+        const cnAge = valDataAgeDays(valDateCn || valDate);
+        const staleAge = Math.max(
+          cnAge != null && cnAge > 2 ? cnAge : 0,
+          usAge != null && usAge > 4 ? usAge : 0,
+        );
+        const staleStr = staleAge > 0 ? ` · 滞后${staleAge}天` : "";
+        const shownDate = valDateLabel || valDate;
+        const dateStr = shownDate ? `${shownDate}${sourceStr}${staleStr}` : "";
         const macroStr = macroCtx.bondYieldPct
           ? ` · CN10Y${macroCtx.bondYieldPct.toFixed(2)}%`
           : "";
@@ -4005,7 +3955,7 @@
           : "";
         const proxyHint =
           isLocalAppPage() && valSource === "mirror"
-            ? " · 蛋卷实时：python3 proxy/valuation.py；红利自建分位需攒满60个交易日"
+            ? " · 蛋卷实时：python3 proxy/valuation.py；红利自建分位需攒满约1年交易日"
             : "";
         const meta = `${dateStr}${macroStr}${usBondStr}${proxyHint}`;
         const rules = overlayRulesSuffix();
@@ -4019,9 +3969,9 @@
       /* 粗锚说明：手机端两行居中，电脑端一行 + \u00A0 间距 */
       function overlayRulesText() {
         const pct = `纳指分位<55% · 标普分位<58% · 红利分位<44%`;
-        const abs = `纳指PE≤28–30 · 标普PE≤18–20 · 红利股息≥4.8–5.5%`;
-        if (isMobileView()) return `${abs}\n${pct}`;
-        return `${abs}\u00A0\u00A0\u00A0${pct}`;
+        const extra = `QDII溢价>5%暂停 · 红利股息<4.8%谨慎`;
+        if (isMobileView()) return `${pct}\n${extra}`;
+        return `${pct}\u00A0\u00A0\u00A0${extra}`;
       }
 
       function showOverlayRulesBanner() {
@@ -4486,7 +4436,7 @@
         const yieldNote = v.yeild_overlay
           ? `·${v.yeild_overlay}${
               v.history_n != null
-                ? `(${v.history_n}/${v.history_min || 60})`
+                ? `(${v.history_n}/${v.history_min || ETF_SELF_PCT_MIN})`
                 : v.yeild_coverage != null
                   ? `(${Number(v.yeild_coverage).toFixed(0)}%)`
                   : ""
@@ -4617,6 +4567,89 @@
         dividend: evalDividend,
       };
 
+      function worseAction(a, b) {
+        const ra = SIGNAL_MAP[a]?.rank ?? 0;
+        const rb = SIGNAL_MAP[b]?.rank ?? 0;
+        return ra <= rb ? a : b;
+      }
+
+      /* 最终购买建议只保留三档：可以买 / 少买 / 先别买
+       * 口径：估值分位 + QDII溢价 + 股息与国债利差 */
+      function applySimpleBuyAdvice(p, v, sig, equityAvg) {
+        if (!sig || sig.action === "暂无数据" || sig.level === "na") return sig;
+        const r = { ...sig };
+        let action = "可以买";
+        const prem = premiumMap[p.code]?.pct;
+
+        if (p.method === "bond") {
+          const y = macroCtx.bondYieldPct;
+          if (y != null && y < 1.35) action = "少买";
+          if (equityAvg != null && equityAvg < 30) action = worseAction(action, "少买");
+        } else if (p.method === "dividend") {
+          const peP = readValPct(v, "pe_percentile");
+          const pbP = readValPct(v, "pb_percentile");
+          const score =
+            peP != null && pbP != null
+              ? peP * 0.4 + pbP * 0.6
+              : (pbP ?? peP ?? r.score);
+          const yld = readYieldPct(v);
+          const cn10y = macroCtx.bondYieldPct ?? CN_BOND_YIELD_DEFAULT;
+          if (score == null) return sig;
+          if (score >= 85) action = "先别买";
+          else if (
+            score >= 70 ||
+            (peP != null && peP >= 70) ||
+            (pbP != null && pbP >= 75)
+          )
+            action = "少买";
+          if (yld != null && (yld < 3.8 || yld - cn10y < 1.5))
+            action = worseAction(action, "少买");
+        } else {
+          const peP = readValPct(v, "pe_percentile");
+          const pbP = readValPct(v, "pb_percentile");
+          const score =
+            peP != null && pbP != null
+              ? peP * 0.55 + pbP * 0.45
+              : (peP ?? pbP ?? r.score);
+          if (score == null) return sig;
+          if (score >= 85) action = "先别买";
+          else if (score >= 70) action = "少买";
+          if (pbP != null && pbP >= 80 && score >= 45)
+            action = worseAction(action, "少买");
+          const us10y = macroCtx.usBondYieldPct ?? US_BOND_YIELD_DEFAULT;
+          const ey = v?.pe > 0 ? 100 / v.pe : null;
+          if (ey != null && ey < us10y && score >= 40)
+            action = worseAction(action, "少买");
+        }
+
+        const isQdii = p.code === "513100" || p.code === "513500";
+        if (prem == null && isQdii) action = worseAction(action, "少买");
+        else if (prem != null) {
+          if (isQdii && prem > VAL.qdiiPremStop) {
+            action = "先别买";
+            r.hardStop = true;
+          } else if (isQdii && prem > VAL.qdiiPremWarn) {
+            action = worseAction(action, "少买");
+          } else if (!isQdii && prem > 2) {
+            action = worseAction(action, "少买");
+          }
+        }
+
+        Object.assign(r, signalOf(action));
+        if (action === "先别买") r.hardStop = true;
+        if (action === "先别买") {
+          r.adviceHint =
+            isQdii && prem != null && prem > VAL.qdiiPremStop
+              ? `溢价 ${prem.toFixed(1)}%，先不要买`
+              : "现在先不要买";
+        } else if (action === "少买") {
+          r.adviceHint = "只宜小额定投，不要一次加仓";
+        } else if (action === "可以买") {
+          r.adviceHint = "可以按计划买入或定投";
+        }
+        return r;
+      }
+
       function evaluatePortfolio() {
         const results = {};
         const equityCtx = [];
@@ -4710,6 +4743,11 @@
           } else if (pct > 2 && !qdiiFlag) {
             r.detail = (r.detail || "") + ` · 溢价${pct.toFixed(2)}%`;
           }
+        } else if (isQdii) {
+          if (r.level === "buy" || r.level === "ok") {
+            Object.assign(r, forceSignal("谨慎买入"));
+          }
+          r.detail = (r.detail || "") + " · 溢价未知";
         }
 
         if (isQdii) {
@@ -4854,10 +4892,9 @@
             row.suggest = suggest;
             row.buildSig = buildSig;
           }
-          document.getElementById("adv-" + p.code).innerHTML = renderAdviceCell(
-            r,
-            row,
-          );
+          document.getElementById("adv-" + p.code).innerHTML =
+            renderAdviceCell(r);
+          renderScoreCell(p, r);
         });
 
         if (buyMode === "build" && rows) {
@@ -4878,6 +4915,20 @@
 
         setValBanner(buildValSourceBannerText(), "info");
         requestAnimationFrame(syncValRowHeights);
+      }
+
+      function renderScoreCell(p, sig) {
+        const el = document.getElementById("pct-" + p.code);
+        if (!el) return;
+        const score =
+          sig?.score != null && Number.isFinite(sig.score) ? sig.score : null;
+        if (score == null) {
+          el.textContent = "—";
+          return;
+        }
+        const cls =
+          actionToScoreCls(sig?.action) || scoreMetaCls(score, p.method);
+        el.innerHTML = `<span class="money ${cls}">${Number(score).toFixed(1)}%</span>`;
       }
 
       /* 操作建议 → 分位徽章色（与说明栏 tag 一一对应） */
@@ -4921,15 +4972,22 @@
 
       async function loadValuation() {
         try {
-          const { map, date, source } = await fetchValuationData();
+          const { map, date, dateLabel, dateUs, dateCn, source } =
+            await fetchValuationData();
           valMap = await applyHoldingsYieldOverlays(map);
           valDate = date;
+          valDateLabel = dateLabel || date;
+          valDateUs = dateUs || "";
+          valDateCn = dateCn || "";
           valSource = source || "";
           return true;
         } catch (e) {
           valSource = "";
+          valDateLabel = "";
+          valDateUs = "";
+          valDateCn = "";
           setValBanner(
-            "估值加载失败：" + e.message + "（仍可计算金额分配）",
+            "估值加载失败：" + e.message + "（仍可显示购买建议）",
             "err",
           );
           return false;
@@ -5010,10 +5068,8 @@
           if (!q?.f2) return;
           const price = Number(q.f2);
           priceMap[p.code] = price;
-          document.getElementById("price-" + p.code).textContent = fmtPrice3(
-            price,
-            "—",
-          );
+          const priceEl = document.getElementById("price-" + p.code);
+          if (priceEl) priceEl.textContent = fmtPrice3(price, "—");
           const c = document.getElementById("chg-" + p.code);
           const pct = Number(q.f3) || 0;
           chgMap[p.code] = pct;
@@ -5026,8 +5082,10 @@
             prevClose = (price * 100) / (100 + pct);
           }
           if (prevClose > 0) prevCloseMap[p.code] = prevClose;
-          c.className = "chg " + chgCls(pct);
-          c.textContent = fmtPct(pct);
+          if (c) {
+            c.className = "chg " + chgCls(pct);
+            c.textContent = fmtPct(pct);
+          }
           renderPremium(p.code, price, Number(q.f441));
         });
       }
@@ -5036,6 +5094,7 @@
       async function fetchQuotesMerged() {
         const merged = {};
         let gotPrice = false;
+        premiumMap = {};
 
         async function pullTencent() {
           await loadQuoteScript(
@@ -5067,7 +5126,11 @@
           } catch (_) {}
         }
 
-        if (!isLocalAppPage() && PORTFOLIO.some((p) => !merged[p.code]?.f2)) {
+        if (
+          PORTFOLIO.some(
+            (p) => !(merged[p.code]?.f2 > 0) || !(merged[p.code]?.f441 > 0),
+          )
+        ) {
           try {
             await pullSina();
             if (PORTFOLIO.some((p) => merged[p.code]?.f2 > 0)) gotPrice = true;
@@ -5092,12 +5155,11 @@
         if (fetching) return;
         fetching = true;
         document.getElementById("refreshBtn").disabled = true;
-        if (manual) {
-          setQuote("刷新中…", false);
-          if (isLocalAppPage()) markLocalProxyUp();
-        }
+        if (manual) setQuote("刷新中…", false);
+        if (isLocalAppPage()) markLocalProxyUp();
 
         try {
+          premiumMap = {};
           const [quotesOk] = await Promise.all([
             fetchPrices(),
             loadValuation(),
@@ -5177,11 +5239,6 @@
 
       function calculate() {
         const newCash = getTotalAmount();
-        if (!PORTFOLIO.every((p) => getPrice(p.code) > 0)) {
-          setBanner("warn", "等待行情数据…");
-          return;
-        }
-
         const valResults = evaluatePortfolio();
         const holdings = PORTFOLIO.map((p) => {
           const price = getPrice(p.code);
@@ -5253,31 +5310,7 @@
         });
 
         const money = fmtDisplay;
-        rows.forEach((r) => {
-          const cmEl = document.getElementById("costmkt-" + r.code);
-          if (r.shares > 0) {
-            const costLine = r.cost > 0 ? money(r.costBasis) : "—";
-            cmEl.innerHTML = `<span class="money">${costLine}</span><br><span class="sub">${money(r.marketValue)}</span>`;
-          } else {
-            cmEl.textContent = "—";
-          }
-
-          const pnlEl = document.getElementById("pnl-" + r.code);
-          if (r.pnl != null && r.shares > 0) {
-            const pnlSign = r.pnl > 0 ? "+" : r.pnl < 0 ? "-" : "";
-            const pnlPctText =
-              (r.pnlPct > 0 ? "+" : "") + r.pnlPct.toFixed(3) + "%";
-            pnlEl.innerHTML = `<span class="pnl ${r.pnl > 0 ? "up" : r.pnl < 0 ? "down" : "flat"}"><span class="pnl-amt">¥${pnlSign}${fmt(Math.abs(r.pnl))}</span><br><span class="pnl-pct">${pnlPctText}</span></span>`;
-          } else {
-            pnlEl.textContent = "—";
-          }
-        });
-
         renderValuation(rows, valResults);
-        rows.forEach((r) => {
-          renderTgtNeedCell(r, money);
-          renderPctCell(r, money);
-        });
 
         const totalPnl = costTotal > 0 ? holdingsTotal - costTotal : null;
         const left = newCash > 0 ? newCash - heldDeployedTotal : null;
@@ -5290,72 +5323,12 @@
         const hasDayPnl = holdings.some(
           (r) => r.shares > 0 && getPrevClose(r.code) > 0,
         );
-        renderLotPrices(rows);
-        const allOk = newCash <= 0 || rows.every((r) => r.lots >= 1);
-        const overList = rows.filter((r) => r.gap < -1).map((r) => r.name);
-        const trimList = rows
-          .filter((r) => {
-            const t = suggestTrimAction(r, r.val);
-            return t && t.level === "trim";
-          })
-          .map((r) => r.name);
-        const underList = rows
-          .filter((r) => r.needFill > 1)
-          .sort((a, b) => b.needFill - a.needFill)
-          .map((r) => r.name);
-
-        document.getElementById("sTotal").textContent =
-          newCash > 0 ? "¥" + fmt(newCash) : "—";
-        document.getElementById("sLeft").textContent =
-          left != null ? "¥" + fmt(left) : "—";
-        const pnlStat = document.getElementById("sPnl");
-        if (totalPnl != null) {
-          const pnlSign = totalPnl > 0 ? "+" : totalPnl < 0 ? "-" : "";
-          pnlStat.textContent = "¥" + pnlSign + fmt(Math.abs(totalPnl));
-          pnlStat.className =
-            "val " + (totalPnl > 0 ? "bad" : totalPnl < 0 ? "ok" : "");
-        } else {
-          pnlStat.textContent = "—";
-          pnlStat.className = "val";
-        }
-        const dayStat = document.getElementById("sDayPnl");
-        if (hasDayPnl) {
-          const daySign = dayPnl > 0 ? "+" : dayPnl < 0 ? "-" : "";
-          dayStat.textContent = "¥" + daySign + fmt(Math.abs(dayPnl));
-          dayStat.className =
-            "val " + (dayPnl > 0 ? "bad" : dayPnl < 0 ? "ok" : "");
-        } else {
-          dayStat.textContent = "—";
-          dayStat.className = "val";
-        }
-
-        if (newCash <= 0 && !hasHoldings) {
-          setBanner("warn", "请填写持仓或投入总额金额");
-        } else if (newCash > 0 && !allOk) {
-          const bad = rows
-            .filter((r) => r.lots < 1)
-            .map((r) => r.name + "差¥" + fmt(r.shortfall))
-            .join("、");
-          setBanner("warn", `⚠ 部分不足1手（${bad}）`);
-        } else if (newCash > 0) {
-          /* 原「剩余未分配」位置：改展示覆盖规则；建议/延后仍在下方估值条 */
-          showOverlayRulesBanner();
-        } else if (trimList.length) {
-          setBanner("warn", `⚠ ${trimList.join("/")} 超配且偏贵，建议减仓`);
-        } else if (overList.length && !underList.length) {
-          setBanner("warn", `⚠ ${overList.join("/")} 超配，暂无需加仓`);
-        } else {
-          showOverlayRulesBanner();
-        }
+        showOverlayRulesBanner();
       }
 
       applyTableColWidths();
       applyMacroCache();
-      loadBuyMode();
-      loadAggroScore();
-      loadAmount();
       initTable();
-      updateAmountLive();
       refreshAll(false);
       setInterval(() => refreshAll(false), REFRESH_MS);
 
@@ -5367,51 +5340,6 @@
           refreshResponsiveBanners();
         }, 80);
       });
-
-      document.querySelectorAll("#modeToggle .mode-btn").forEach((btn) => {
-        btn.addEventListener("click", () => setBuyMode(btn.dataset.mode));
-      });
-
-      const aggroInput = document.getElementById("aggroScore");
-      if (aggroInput) {
-        aggroInput.addEventListener("input", (e) => {
-          setAggroScore(e.target.value, true);
-        });
-      }
-
-      document
-        .getElementById("amountMinus")
-        .addEventListener("click", () => stepAmount(-AMOUNT_STEP));
-      document
-        .getElementById("amountPlus")
-        .addEventListener("click", () => stepAmount(AMOUNT_STEP));
-
-      document.getElementById("totalAmount").addEventListener("input", (e) => {
-        e.target.value = e.target.value.replace(/[^\d]/g, "");
-        updateAmountLive();
-        saveAmount();
-        calculate();
-      });
-      document.getElementById("totalAmount").addEventListener("blur", (e) => {
-        const n = parseAmount(e.target.value);
-        e.target.value =
-          n > 0 ? n.toLocaleString("zh-CN", { maximumFractionDigits: 0 }) : "";
-        updateAmountLive();
-        saveAmount();
-      });
-      document.getElementById("totalAmount").addEventListener("focus", (e) => {
-        e.target.value = parseAmount(e.target.value) || "";
-        e.target.select();
-      });
-      document
-        .getElementById("totalAmount")
-        .addEventListener("keydown", (e) => {
-          if (e.key === "Enter") {
-            e.target.blur();
-            calculate();
-          }
-        });
-      updateAmountLive();
     </script>
   </body>
 </html>

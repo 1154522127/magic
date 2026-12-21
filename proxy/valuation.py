@@ -49,7 +49,7 @@ ROOT = Path(__file__).resolve().parent
 REPO_ROOT = ROOT.parent
 # 正式历史在仓库 data/；本机兜底可通过 ETF_HISTORY_DIR 指到 proxy/data/
 DATA_DIR = Path(os.environ["ETF_HISTORY_DIR"]) if os.environ.get("ETF_HISTORY_DIR") else (REPO_ROOT / "data")
-MIN_HISTORY_DAYS = 60  # 满 60 个交易日样本后启用自建分位
+MIN_HISTORY_DAYS = 250  # 满约 1 年交易日样本后启用自建分位
 MAX_HISTORY_DAYS = 30 * 252  # 约 30 年交易日；单点很小，全量约 1–2MB
 
 
@@ -223,52 +223,132 @@ def resolve_holdings(code: str) -> tuple[list[dict], str | None]:
     return rows, best.get("date") or None
 
 
-def quote_fundamentals(codes: list[str]) -> dict[str, dict]:
+def _tencent_symbol(code: str) -> str:
+    return ("sh" if str(code).startswith("6") else "sz") + str(code)
+
+
+def _parse_positive(raw) -> float | None:
+    try:
+        val = float(raw)
+    except (TypeError, ValueError):
+        return None
+    return val if val > 0 else None
+
+
+def quote_fundamentals_eastmoney(codes: list[str]) -> dict[str, dict]:
     """东财：f9≈PE，f23≈PB，f133≈股息率(%)。超长列表分批。"""
     if not codes:
         return {}
     out: dict[str, dict] = {}
-    chunk_size = 80
+    chunk_size = 20
+    last_err = None
     for i in range(0, len(codes), chunk_size):
         chunk = codes[i : i + chunk_size]
         ids = ",".join(stock_secid(c) for c in chunk)
         fields = "f12,f14,f9,f23,f133"
-        last_err = None
         got = None
         for host in ("push2delay.eastmoney.com", "push2.eastmoney.com"):
             url = f"https://{host}/api/qt/ulist.np/get?fltt=2&secids={ids}&fields={fields}"
-            try:
-                data = json.loads(
-                    http_get(url, "https://quote.eastmoney.com/").decode(
-                        "utf-8", "replace"
+            for _attempt in range(2):
+                try:
+                    data = json.loads(
+                        http_get(url, "https://quote.eastmoney.com/").decode(
+                            "utf-8", "replace"
+                        )
                     )
-                )
-                rows = ((data.get("data") or {}).get("diff")) or []
-                got = {}
-                for row in rows:
-                    c = str(row.get("f12") or "")
-                    if not c:
-                        continue
-                    item: dict = {}
-                    pe = row.get("f9")
-                    pb = row.get("f23")
-                    yld = row.get("f133")
-                    if isinstance(pe, (int, float)) and pe > 0:
-                        item["pe"] = float(pe)
-                    if isinstance(pb, (int, float)) and pb > 0:
-                        item["pb"] = float(pb)
-                    if isinstance(yld, (int, float)) and yld > 0:
-                        item["yield_pct"] = float(yld)
-                    if item:
-                        got[c] = item
+                    rows = ((data.get("data") or {}).get("diff")) or []
+                    got = {}
+                    for row in rows:
+                        c = str(row.get("f12") or "")
+                        if not c:
+                            continue
+                        item: dict = {}
+                        pe = row.get("f9")
+                        pb = row.get("f23")
+                        yld = row.get("f133")
+                        if isinstance(pe, (int, float)) and pe > 0:
+                            item["pe"] = float(pe)
+                        if isinstance(pb, (int, float)) and pb > 0:
+                            item["pb"] = float(pb)
+                        if isinstance(yld, (int, float)) and yld > 0:
+                            item["yield_pct"] = float(yld)
+                        if item:
+                            got[c] = item
+                    break
+                except (
+                    URLError,
+                    HTTPError,
+                    TimeoutError,
+                    json.JSONDecodeError,
+                    OSError,
+                ) as e:
+                    last_err = e
+                    continue
+            if got:
                 break
-            except (URLError, HTTPError, TimeoutError, json.JSONDecodeError) as e:
-                last_err = e
-                continue
-        if got is None:
+        if not got:
             raise RuntimeError(f"quote failed: {last_err}")
         out.update(got)
     return out
+
+
+def quote_fundamentals_tencent(codes: list[str]) -> dict[str, dict]:
+    """腾讯行情兜底：39≈PE，46≈PB，64≈股息率(%)。口径与东财不完全相同，仅供实时展示。"""
+    if not codes:
+        return {}
+    out: dict[str, dict] = {}
+    chunk_size = 40
+    last_err = None
+    for i in range(0, len(codes), chunk_size):
+        chunk = codes[i : i + chunk_size]
+        url = "https://qt.gtimg.cn/q=" + ",".join(_tencent_symbol(c) for c in chunk)
+        try:
+            raw = http_get(url, "https://finance.qq.com/").decode("gbk", "replace")
+        except (URLError, HTTPError, TimeoutError, OSError) as e:
+            last_err = e
+            continue
+        for line in raw.split(";"):
+            if "~" not in line:
+                continue
+            parts = line.split("~")
+            if len(parts) < 65:
+                continue
+            code = str(parts[2] or "").strip()
+            if not code:
+                continue
+            item: dict = {}
+            pe = _parse_positive(parts[39])
+            pb = _parse_positive(parts[46])
+            yld = _parse_positive(parts[64])
+            if pe is not None:
+                item["pe"] = pe
+            if pb is not None:
+                item["pb"] = pb
+            if yld is not None:
+                item["yield_pct"] = yld
+            if item:
+                out[code] = item
+    if not out:
+        raise RuntimeError(f"tencent quote failed: {last_err}")
+    return out
+
+
+def quote_fundamentals(
+    codes: list[str], allow_tencent: bool = True
+) -> tuple[dict[str, dict], str]:
+    try:
+        got = quote_fundamentals_eastmoney(codes)
+        if got:
+            return got, "eastmoney"
+    except Exception as e:
+        last_err = e
+    else:
+        last_err = RuntimeError("eastmoney empty")
+    if allow_tencent:
+        got = quote_fundamentals_tencent(codes)
+        if got:
+            return got, "tencent"
+    raise RuntimeError(f"quote failed: {last_err}")
 
 
 def weighted_arithmetic(pairs: list[tuple[float, float]]) -> float | None:
@@ -389,11 +469,67 @@ def percentile_rank(values: list[float], current: float) -> float | None:
     return sum(1 for v in vals if v <= current) / len(vals)
 
 
+def _history_snapshot(code: str, day: str | None = None) -> dict | None:
+    hist = load_history(code)
+    points = [
+        p
+        for p in (hist.get("points") or [])
+        if (p.get("n") or 0) >= FULL_HOLDINGS_COUNT_MIN
+        or (p.get("coverage_pct") or 0) >= FULL_HOLDINGS_WEIGHT_MIN
+    ]
+    if day:
+        points = [p for p in points if p.get("date") == day]
+    if not points:
+        return None
+    last = points[-1]
+    pe_hist = [p["pe"] for p in (hist.get("points") or []) if p.get("pe") is not None]
+    pb_hist = [p["pb"] for p in (hist.get("points") or []) if p.get("pb") is not None]
+    n_hist = len(hist.get("points") or [])
+    pe_p = percentile_rank(pe_hist, last["pe"]) if last.get("pe") is not None else None
+    pb_p = percentile_rank(pb_hist, last["pb"]) if last.get("pb") is not None else None
+    return {
+        "code": code,
+        "date": last.get("date"),
+        "pe": last.get("pe"),
+        "pb": last.get("pb"),
+        "yeild": last.get("yeild"),
+        "yield_pct": last.get("yield_pct"),
+        "coverage_pct": last.get("coverage_pct"),
+        "n": last.get("n"),
+        "holdings_asof": last.get("holdings_asof"),
+        "pe_percentile": round(pe_p, 6) if pe_p is not None else None,
+        "pb_percentile": round(pb_p, 6) if pb_p is not None else None,
+        "history_n": n_hist,
+        "history_min": MIN_HISTORY_DAYS,
+        "percentile_ready": n_hist >= MIN_HISTORY_DAYS,
+        "source": "published-history",
+        "note": "东财实时行情不可用，回退已发布全量持仓历史",
+    }
+
+
 def compute_etf_fundamentals(code: str, persist: bool = True) -> dict:
     holdings, holdings_asof = resolve_holdings(code)
     if not holdings:
         raise RuntimeError("no holdings")
-    quotes = quote_fundamentals([h["code"] for h in holdings])
+    today = date.today().isoformat()
+    quote_source = "eastmoney"
+    try:
+        quotes, quote_source = quote_fundamentals(
+            [h["code"] for h in holdings], allow_tencent=not persist
+        )
+    except Exception:
+        if persist:
+            raise
+        snap = _history_snapshot(code, today) or _history_snapshot(code)
+        if snap:
+            return snap
+        raise
+    if persist and quote_source != "eastmoney":
+        raise RuntimeError("eastmoney quotes unavailable")
+    if not persist and quote_source != "eastmoney":
+        snap = _history_snapshot(code, today)
+        if snap:
+            return snap
 
     pe_pairs: list[tuple[float, float]] = []
     pb_pairs: list[tuple[float, float]] = []
@@ -477,7 +613,7 @@ def compute_etf_fundamentals(code: str, persist: bool = True) -> dict:
         "history_n": n_hist,
         "history_min": MIN_HISTORY_DAYS,
         "percentile_ready": ready,
-        "source": "eastmoney-full-holdings+self-history",
+        "source": f"{quote_source}-full-holdings+self-history",
         "note": (
             "持仓加权近似（最近全量定期报告权重×当日行情），非标普官方指数点；"
             "分位样本不足时勿单独使用"
